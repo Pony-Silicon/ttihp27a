@@ -1,0 +1,28 @@
+IHP SG13CMOS5L low-voltage NMOS and PMOS operating point
+.lib cornerMOSlv.lib mos_tt
+.temp 27
+.option reltol=1e-6 abstol=1e-14
+
+* Both devices have |VGS| = |VDS| = 0.60 V and zero body bias.
+VDD vdd 0 1.2
+VG gate 0 0.6
+VDN dn 0 0.6
+VDP dp 0 0.6
+XN dn gate 0 0 sg13_lv_nmos w=2u l=1u ng=1 m=1
+XP dp gate vdd vdd sg13_lv_pmos w=2u l=1u ng=1 m=1
+
+.control
+op
+let id_n_a = -i(vdn)
+let id_p_a = i(vdp)
+print id_n_a id_p_a
+* The 1% window checks this setup against the reference gate sweep.
+if (abs(id_n_a/40.5519u - 1) < 0.01) & (abs(id_p_a/5.54145u - 1) < 0.01)
+    echo MOS reference currents OK
+else
+    echo Unexpected MOS currents
+    quit 1
+end
+quit
+.endc
+.end
