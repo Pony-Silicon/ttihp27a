@@ -1,0 +1,6 @@
+source $env(PDK_ROOT)/$env(PDK)/libs.tech/xschem/xschemrc
+set netlist_dir [file normalize [file join [file dirname [info script]] .. results xschem]]
+set local_style [file join [file dirname [info script]] .local xschem-style.tcl]
+if {[file isfile $local_style]} {
+    source $local_style
+}

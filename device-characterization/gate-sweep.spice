@@ -1,0 +1,28 @@
+IHP SG13CMOS5L low-voltage transistor gate sweep
+.lib cornerMOSlv.lib mos_tt
+.temp 27
+.option reltol=1e-6 abstol=1e-14
+
+* VG sets VGS for XN and VSG for XP. Both have |VDS| = 0.6 V.
+VG gate 0 0
+VDN dn 0 0.6
+XN dn gate 0 0 sg13_lv_nmos w=2u l=1u ng=1 m=1
+
+VDD vdd 0 1.2
+EPG pg vdd gate 0 -1
+VDP dp 0 0.6
+XP dp pg vdd vdd sg13_lv_pmos w=2u l=1u ng=1 m=1
+
+.control
+save i(vdn) i(vdp) @n.xn.nsg13_lv_nmos[gm] @n.xp.nsg13_lv_pmos[gm]
+dc VG 0 1.2 0.01
+let id_n = -i(vdn)
+let id_p = i(vdp)
+let gm_n = @n.xn.nsg13_lv_nmos[gm]
+let gm_p = @n.xp.nsg13_lv_pmos[gm]
+set wr_singlescale
+set numdgt=13
+wrdata /tmp/gate-sweep.dat id_n gm_n id_p gm_p
+quit
+.endc
+.end
