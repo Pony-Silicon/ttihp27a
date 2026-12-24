@@ -1,0 +1,39 @@
+SG13CMOS5L short-circuit current gain for matched DC and AC bias points
+.lib cornerMOSlv.lib mos_tt
+.temp 27
+.option reltol=1e-6 abstol=1e-14
+.param lch=1u
+
+* AC magnitude 1 normalizes the small signal. Each drain retains its DC bias.
+VGN gn 0 dc 0 ac 1
+VDN dn 0 dc 0.6 ac 0
+XN dn gn 0 0 sg13_lv_nmos w=5u l={lch} ng=1 m=1 mm_ok=0
+VGP 0 gp dc 0 ac 1
+VDP 0 dp dc 0.6 ac 0
+XP dp gp 0 0 sg13_lv_pmos w=5u l={lch} ng=1 m=1 mm_ok=0
+
+.control
+set num_threads=1
+set numdgt=15
+set wr_singlescale
+unset appendwrite
+foreach length 1u 2u 3u 4u
+    alterparam lch=$length
+    reset
+    compose bias start=0 stop=1.2 lin=49
+    foreach gate $&bias
+        alter @vgn[dc] = $gate
+        alter @vgp[dc] = $gate
+        op
+        wrdata bias.dat v(gn) v(gp) v(dn) v(dp) i(vdn) i(vdp) @n.xn.nsg13_lv_nmos[l] @n.xp.nsg13_lv_pmos[l]
+        ac dec 60 10 100G
+        let gain_n_db = db(i(vdn) / i(vgn))
+        let gain_p_db = db(i(vdp) / i(vgp))
+        wrdata h21.dat gain_n_db gain_p_db
+        set appendwrite
+        destroy all
+    end
+end
+quit
+.endc
+.end

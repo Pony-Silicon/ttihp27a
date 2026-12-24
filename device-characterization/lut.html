@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TTIHP27a · MOS lookup table</title>
+<style>
+:root {
+    --ink:#242830; --secondary:#565d65; --paper:#f5f6f7; --line:#dfe2e5; --grid:#dde2e8;
+    --nmos:#1f77b4; --pmos:#e16b10; --accent:#2563eb; --mono:ui-monospace,monospace;
+}
+/* LOCAL_THEME */
+* {box-sizing:border-box}
+body {color:var(--ink);background:var(--paper);margin:0;font:14px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main {width:min(1190px,96%);margin:20px auto 32px}
+header,.tools,.cursor,.meta,.legend {display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}
+header,.meta {justify-content:space-between}
+header {margin-bottom:16px}
+h1 {font-size:22px;letter-spacing:-.03em;margin:0 0 3px;font-weight:650}
+p {margin:0}
+small,.meta,.info {font-size:12px;color:var(--secondary)}
+.legend,.tools {font-size:13px;font-weight:500}
+.legend span:before {content:"";display:inline-block;width:28px;border-top:2.5px solid var(--nmos);margin:0 7px 4px 0}
+.legend span+span:before {border-top:dashed 2.5px var(--pmos)}
+section {border:1px solid var(--line);background:white;border-radius:9px;overflow:hidden}
+.tools,.cursor {padding:11px 16px;background:var(--paper)}
+.tools {border-bottom:1px solid var(--line)}
+label {white-space:nowrap}
+select,button {font:inherit;color:var(--ink);border:1px solid var(--line);background:white;min-height:32px;border-radius:6px;padding:4px 8px;cursor:pointer}
+select {margin-left:5px}
+select:hover,button:hover {border-color:var(--accent)}
+.tools label:last-child {margin-left:auto}
+.charts {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+figure {margin:0;padding:12px 8px 5px;min-width:0}
+figure+figure {border-left:1px solid var(--line)}
+figcaption {min-height:35px;text-align:center;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center}
+figcaption select {margin:0;max-width:100%;font-size:14px;border-color:transparent}
+svg {display:block;width:100%;height:clamp(220px,26vw,320px);cursor:crosshair;overflow:visible}
+svg text {font:11px var(--mono);fill:var(--ink)}
+svg .qty {font:13px system-ui,sans-serif}
+.cursor {border-block:1px solid var(--line);font-size:13px}
+input {flex:1;min-width:70px;height:25px;margin:0;accent-color:var(--accent)}
+output,.count {font:13px var(--mono)}
+output {font-weight:600}
+.count {font-size:12px}
+#scope {padding:8px 16px;color:var(--secondary);font-size:13px;border-bottom:1px solid var(--line)}
+#scope.warn {background:#fff5e8;color:#87410a}
+table {width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+th,td {padding:7px 16px;text-align:right}
+th {font-weight:600}
+thead th {background:var(--paper)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2) {text-align:left}
+td+td {font:12px var(--mono)}
+td:nth-child(2) {color:var(--secondary)}
+tr+tr {border-top:1px solid #f0f0ed}
+td:nth-child(3),td:nth-child(4) {font-weight:550}
+tbody tr:hover {background:var(--paper)}
+sub,sup {font-size:.75em;line-height:0}
+.meta {margin-top:12px}
+.meta button {font-weight:550;padding:5px 12px}
+nav {margin-bottom:12px;line-height:2.8}
+nav button {font-size:13px;padding-inline:14px;margin-right:4px}
+nav button[aria-pressed="true"] {color:white;background:var(--ink);border-color:var(--ink)}
+#plot {width:100%;display:block}
+#download {font-size:13px;font-weight:550;color:var(--ink);background:white;border:1px solid var(--line);border-radius:6px;padding:6px 12px;text-decoration:none}
+#download:hover {border-color:var(--accent)}
+@media(max-width:780px){
+    .charts {grid-template-columns:minmax(0,1fr)}
+    figure+figure {border-left:none;border-top:1px solid var(--line)}
+    .tools {gap:9px 14px}
+    .tools label:last-child {margin-left:0}
+    th,td {padding:7px 9px}
+    td:nth-child(2),th:nth-child(2) {display:none}
+}
+@media(max-width:510px){
+    main {margin-top:10px}
+    .cursor,.tools {padding:9px;gap:9px}
+    .count {display:none}
+    .tools,.cursor,select,table,td+td {font-size:12px}
+    th,td {padding:7px 5px}
+    th:first-child {width:40%}
+}
+</style>
+<main>
+<header>
+    <div><h1>MOS lookup table</h1><p class="info" id="conditions"></p></div>
+    <div class="legend" id="legend"><span>NMOS</span><span>PMOS</span></div>
+</header>
+<nav id="views" aria-label="Result views" hidden>
+    <button data-plot="" aria-pressed="true">Operating points</button>
+    <button data-plot="gain-speed" aria-pressed="false">Length comparison</button>
+    <button data-plot="current-gain" aria-pressed="false">AC current gain</button>
+</nav>
+<section id="operating">
+    <div class="tools">
+        <label>Length <select id="length"></select></label>
+        <label>|V<sub>DS</sub>| <select id="drain"></select></label>
+        <label>Reverse body bias <select id="body"></select></label>
+        <label>View <select id="range"><option value="rails">1.2 V supply</option><option value="full">Full model grid</option></select></label>
+    </div>
+    <div class="charts">
+        <figure><figcaption>Drain current</figcaption><svg id="current" role="img" aria-label="Drain current magnitude against gate bias"></svg></figure>
+        <figure>
+            <figcaption><select id="metric" aria-label="Vertical axis">
+                <option value="eff">Transconductance efficiency</option><option value="gain">Intrinsic gain</option>
+                <option value="speed">Unity current gain estimate</option><option value="gm">Transconductance</option>
+                <option value="headroom">Saturation margin</option>
+            </select></figcaption>
+            <svg id="compare" role="img" aria-label="Selected metric against current per unit width"></svg>
+        </figure>
+    </div>
+    <div class="cursor">
+        <label for="gate">|V<sub>GS</sub>|　<output id="bias"></output></label>
+        <input id="gate" type="range" min="0" step="1" max="48" value="24">
+        <span class="count" id="counter"></span>
+    </div>
+    <p id="scope" aria-live="polite"></p>
+    <table>
+        <thead><tr><th>Quantity</th><th>Expression</th><th>NMOS</th><th>PMOS</th></tr></thead>
+        <tbody id="readings"></tbody>
+    </table>
+</section>
+<section id="comparison" hidden><img id="plot" alt=""></section>
+<div class="meta">
+    <span id="source"></span>
+    <button id="csv">Export selected sweep · CSV</button>
+    <a id="download" download="ft.csv" hidden>Export AC comparison · CSV</a>
+</div>
+</main>
+<script>
+"use strict";
+const grid = /* AXES */;
+const ac = /* AC */;
+const samples = (/* SAMPLES */).map(encoded => {
+    const raw = atob(encoded);
+    const bytes = new Uint8Array(raw.length);
+    for (let i=0; i<raw.length; i++) bytes[i]=raw.charCodeAt(i);
+    return new Float64Array(bytes.buffer);
+});
+const $ = name => document.getElementById(name);
+const {length_um:L, vgs_v:G, vds_v:D, vsb_v:B, width_um:width} = grid;
+const pick = name => Number($(name).value);
+const signed = (magnitude, channel) => (channel ? -1 : 1)*magnitude;
+const fmt = x => !Number.isFinite(x) ? "—" : x === 0 ? "0" : (Math.abs(x)<0.001 || Math.abs(x)>=1e5) ? x.toExponential(4) : String(+x.toPrecision(6));
+const options = (name,values,unit) => $(name).replaceChildren(...values.map((x,i)=>new Option(x.toFixed(name==="length"?2:3)+" "+unit,i)));
+options("length",L,"µm");
+options("body",B,"V");
+$("length").value = L.indexOf(1);
+$("conditions").textContent = "TTIHP27a   ·   IHP SG13CMOS5L   ·   "+grid.corner+"   ·   "+grid.temp_c+" °C   ·   W = "+width+" µm   ·   ng = m = 1";
+$("source").textContent = grid.simulator.match(/ngspice-\d+/)[0]+"   ·   PDK "+grid.pdk_revision.slice(0,7)+"   ·   Simulated samples   ·   No interpolation";
+const rows = [
+    ["Gate bias (V)", "VGS", "vg"],["Drain bias (V)","VDS","vd"],["Body bias (V)","VSB","vb"],
+    ["Drain current (µA)", "|ID|", "id"],["Current density (µA/µm)","|ID| / W","density"],
+    ["Transconductance (µS)","gm","gm"],["Efficiency (V⁻¹)","gm / |ID|","eff"],
+    ["Output conductance (µS)","gds","gds"],["Intrinsic gain (V/V)","gm / gds","gain"],
+    ["Gate capacitance (fF)","cgg + cgsol + cgdol","cg"],["PSP estimate (GHz)","fug ≈ gm / (2π Cgate)","speed"],
+    ["Body transconductance (µS)","gmb","gmb"],["Threshold (V)","PSP vth","vth"],
+    ["Saturation voltage (V)","|vdss|","sat"],["Saturation margin (V)","|VDS| − |vdss|","headroom"]
+];
+function measure(ch,i){
+    const g=G[i], d=D[pick("drain")], b=B[pick("body")];
+    const start=(((pick("length")*G.length+i)*D.length+pick("drain"))*B.length+pick("body"))*8;
+    const [current,gm,gds,gmb,ft,cg,vdss,vth]=samples[ch].subarray(start,start+8);
+    const forward=d>0 && signed(current,ch)>0;
+    const id=Math.abs(current);
+    return {vg:signed(g,ch),vd:signed(d,ch),vb:signed(b,ch),id:id*1e6,density:id*1e6/width,
+            gm:gm*1e6,gds:gds*1e6,gmb:gmb*1e6,cg:cg*1e15,vth,sat:Math.abs(vdss),
+            eff:forward?gm/id:NaN,gain:forward&&gds>0?gm/gds:NaN,speed:forward?ft*1e-9:NaN,headroom:d-Math.abs(vdss)};
+}
+let selectedGate=24, selectedDrain=24;
+function prepare(){
+    const max=$("range").value==="rails"?1.2-B[pick("body")]:1.5;
+    const values=D.filter(v=>v<=max+1e-10);
+    options("drain",values,"V");
+    $("drain").value=Math.min(selectedDrain,values.length-1);
+    $("gate").max=G.filter(v=>v<=max+1e-10).length-1;
+    $("gate").value=Math.min(selectedGate,Number($("gate").max));
+    redraw();
+}
+let slice;
+function redraw(){
+    slice=[0,1].map(ch=>G.slice(0,Number($("gate").max)+1).map((g,i)=>measure(ch,i)));
+    paint();
+}
+function paint(){
+    if($("operating").hidden) return;
+    const index=pick("gate"), d=D[pick("drain")], b=B[pick("body")], g=G[index];
+    const span=Math.max(g,d)+b;
+    const raw=$("range").value==="full";
+    $("bias").textContent=g.toFixed(3)+" V";
+    $("counter").textContent=(index+1)+" / "+slice[0].length;
+    $("gate").setAttribute("aria-valuetext",$("bias").textContent);
+    $("scope").classList.toggle("warn",raw || !d);
+    const notice=span>1.5+1e-10?"Outside 1.5 V span. Exclude from sizing.":
+                 span>1.2+1e-10?"Outside the 1.2 V supply. Exclude from sizing.":
+                 "Within 1.2 V. Check saturation margin separately.";
+    $("scope").textContent=(raw?"Raw model samples · ":"")+"Required voltage span "+span.toFixed(3)+" V. "+notice+
+        (slice[0].length===1?" The body bias uses the entire supply. Reduce it to see a sweep.":
+         !d?" Zero drain bias. Select a nonzero drain voltage to evaluate efficiency.":"");
+    $("readings").replaceChildren(...rows.map(([label,expr,key])=>{
+        const tr=document.createElement("tr");
+        for(const value of [label,expr,...slice.map(a=>fmt(a[index][key]))]){
+            tr.insertCell().textContent=value;
+        }
+        return tr;
+    }));
+    plot($("current"),"id",index);
+    plot($("compare"),$("metric").value,index);
+}
+function plot(svg,key,selected){
+    const w=svg.clientWidth,h=svg.clientHeight;
+    const left=68,right=w-16,top=12,bottom=h-46;
+    const current=key==="id";
+    const quantity={id:"|I_D| (µA)",eff:"g_m / |I_D| (V⁻¹)",gain:"g_m / g_ds (V/V)",speed:"f_ug (GHz)",gm:"g_m (µS)",headroom:"Margin (V)"};
+    const points=slice.map(series=>series.map(p=>[
+        current?Math.abs(p.vg):Math.log10(p.density),current?Math.log10(p.id):p[key]
+    ]));
+    const visible=points.flat().filter(pair=>pair.every(Number.isFinite));
+    svg.replaceChildren();
+    function add(tag,attrs,value){
+        const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+        for(const [name,val] of Object.entries(attrs)) el.setAttribute(name,val);
+        if(value!==undefined) el.textContent=value;
+        svg.append(el);
+        return el;
+    }
+    const line=(x1,y1,x2,y2,color="var(--grid)",dash="3 3")=>add("line",{x1,y1,x2,y2,stroke:color,"stroke-dasharray":dash});
+    const label=(x,y,value,anchor="middle")=>add("text",{x,y,"text-anchor":anchor},value);
+    if(visible.length<2 || slice[0].length<2 || D[pick("drain")]===0){
+        label(w/2,h/2,"No forward sweep at this bias");
+        svg.onclick=null;
+        return;
+    }
+    const xx=visible.map(p=>p[0]),yy=visible.map(p=>p[1]);
+    const xmin=current?0:Math.floor(Math.min(...xx)),xmax=current?Math.max(...xx):Math.ceil(Math.max(...xx));
+    const ymin=current?Math.floor(Math.min(...yy)):Math.min(0,Math.min(...yy));
+    const ymax=current?Math.ceil(Math.max(...yy)):Math.max(0,Math.max(...yy));
+    function ticks(lo,hi,log,limit){
+        const rough=(hi-lo)/limit || 1;
+        const scale=10**Math.floor(Math.log10(rough));
+        const step=log?Math.max(1,Math.ceil(rough)):scale*[1,2,2.5,5,10].find(x=>x*scale>=rough-1e-13);
+        const values=[];
+        for(let k=Math.ceil(lo/step-1e-9);k<=Math.floor(hi/step+1e-9);k++) values.push(k*step);
+        return values;
+    }
+    const x=u=>left+(right-left)*(u-xmin)/(xmax-xmin||1);
+    const y=v=>bottom-(bottom-top)*(v-ymin)/(ymax-ymin||1);
+    const num=(n,log)=>log?"10"+String(n).split("").map(c=>c==="-"?"⁻":"⁰¹²³⁴⁵⁶⁷⁸⁹"[+c]).join(""):String(+n.toPrecision(4));
+    for(const a of ticks(xmin,xmax,!current,Math.max(3,Math.floor((right-left)/55)))){
+        line(x(a),top,x(a),bottom);
+        label(x(a),bottom+17,num(a,!current));
+    }
+    for(const a of ticks(ymin,ymax,current,5)){
+        line(left,y(a),right,y(a));
+        label(left-9,y(a)+4,num(a,current),"end");
+    }
+    line(left,top,left,bottom,"var(--secondary)","none");
+    line(left,bottom,right,bottom,"var(--secondary)","none");
+    const mid=(top+bottom)/2;
+    function axisLabel(xx,yy,title){
+        const node=label(xx,yy,"");
+        node.classList.add("qty");
+        title.split(/_([a-zA-Z]+)/).forEach((part,i)=>{
+            const t=document.createElementNS("http://www.w3.org/2000/svg","tspan");
+            if(i%2){t.setAttribute("baseline-shift","sub");t.setAttribute("font-size","75%")}
+            t.textContent=part;
+            node.append(t);
+        });
+        return node;
+    }
+    axisLabel(15,mid,quantity[key]).setAttribute("transform","rotate(-90 15 "+mid+")");
+    axisLabel((left+right)/2,h-7,current?"|V_GS| (V)":"|I_D| / W (µA/µm)");
+    if(current)line(x(G[selected]),top,x(G[selected]),bottom,"var(--secondary)");
+    for(const [ch,series] of points.entries()){
+        const color=ch?"var(--pmos)":"var(--nmos)";
+        let path="",command="M";
+        for(const [a,b] of series){
+            if(!Number.isFinite(a+b)){command="M";continue}
+            path+=command+x(a)+" "+y(b)+" ";
+            command="L";
+        }
+        add("path",{d:path,fill:"none",stroke:color,"stroke-width":2.2,"stroke-dasharray":ch?"7 4":"none"});
+        const [a,b]=series[selected];
+        if(Number.isFinite(a+b)){
+            const mark=ch?{x:x(a)-4.3,y:y(b)-4.3,width:8.6,height:8.6}:{cx:x(a),cy:y(b),r:4.9};
+            add(ch?"rect":"circle",{...mark,fill:color,stroke:"white","stroke-width":1.5});
+        }
+    }
+    svg.onclick=e=>{
+        let min=Infinity;
+        for(const series of points) series.forEach(([a,b],i)=>{
+            const dist=(e.offsetX-x(a))**2+(current?0:(e.offsetY-y(b))**2);
+            if(dist<min){min=dist;selectedGate=i;$("gate").value=i}
+        });
+        paint();
+    };
+}
+$("csv").onclick=()=>{
+    const lines=[["device","L_um","W_um","vgs_v","vds_v","vsb_v","id_uA","id_w_uA_per_um","gm_uS","gm_id_per_v","gds_uS","gm_gds","cgate_fF","fug_GHz","gmb_uS","vth_v","vdss_v","margin_v","in_1v2"].join(",")];
+    slice.forEach((series,ch)=>series.forEach(p=>{
+        const values=rows.map(row=>p[row[2]]).map(v=>Number.isFinite(v)?v.toPrecision(12):"");
+        const inside=Math.max(Math.abs(p.vg),Math.abs(p.vd))+Math.abs(p.vb)<=1.2+1e-10;
+        lines.push([ch?"pmos":"nmos",L[pick("length")],width,...values,Number(inside)].join(","));
+    }));
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([lines.join("\n")+"\n"],{type:"text/csv"}));
+    link.download=["mos","L"+L[pick("length")],"VDS"+D[pick("drain")].toFixed(3),"VSB"+B[pick("body")]].join("-")+".csv";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+for(const name of ["body","range"]) $(name).onchange=prepare;
+$("length").onchange=redraw;
+$("drain").onchange=()=>{selectedDrain=pick("drain");redraw()};
+$("gate").oninput=()=>{selectedGate=pick("gate");paint()};
+$("metric").onchange=paint;
+if(ac){
+    $("views").hidden=false;
+    $("download").href="data:text/csv;base64,"+ac.ft;
+    const commands=$("views").querySelectorAll("button");
+    const source=$("source").textContent;
+    for(const command of commands) command.onclick=()=>{
+        const key=command.dataset.plot;
+        for(const item of commands) item.setAttribute("aria-pressed",String(item===command));
+        $("comparison").hidden=$("download").hidden=!key;
+        $("operating").hidden=$("csv").hidden=!!key;
+        $("legend").style.display=key?"none":"";
+        if(key){
+            $("plot").src="data:image/png;base64,"+ac[key];
+            $("plot").alt=key==="gain-speed"?
+                "AC transition frequency and DC intrinsic gain versus transconductance efficiency for four lengths":
+                "NMOS and PMOS gate-to-drain current gain with the two zero-decibel crossings";
+            $("source").textContent=key==="gain-speed"?
+                "Fixed biases shown above · The CSV includes all points and a plotted flag.":
+                "Small-signal AC · Drain at AC ground · 0 dB means equal gate and drain current magnitudes.";
+        }else{
+            $("source").textContent=source;
+            paint();
+        }
+    };
+}
+prepare();
+new ResizeObserver(paint).observe($("current"));
+</script>
+</html>

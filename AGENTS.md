@@ -1,10 +1,15 @@
-# TTIHP27a simulation environment
+# TTIHP27a simulation
 
-For local setup or simulation, read `environment/README.md` and `environment/versions.env`. Use the checkout that contains these files. Preserve the user's working files and run the commands from the repository root.
+Run commands from the repository root. Check the [host requirements](environment/README.md) and [tool versions](environment/versions.env). The scripts use Bash, Git, `realpath` and a running Docker or Podman engine. On Windows, use a WSL2 Linux checkout with symlink support.
 
-1. Check Bash, Git, realpath, and a running Docker or Podman engine. On Windows use a WSL2 Linux checkout with symlink support. Explain any missing host prerequisites before changing the host.
-2. Run `bash environment/setup.sh` for initial setup. It fetches missing dependencies and runs the reference circuit. If a specific container engine is requested, set `CONTAINER_ENGINE` for both setup and simulation.
-3. Confirm the command succeeded and read `results/environment/example/ngspice.log`. Report the engine, image, PDK revision, ngspice version, both reference currents, and the result path. If setup fails, report the first failing step and the diagnostic.
-4. For a requested simulation, run `bash environment/run.sh <netlist>` with an optional companion Python script as the second argument. Read the log and requested measurements before reporting the outcome.
+## MOS characterization
 
-Keep circuit dimensions, netlists, test conditions and acceptance limits unchanged when reproducing results. The reference circuit checks setup only. Keep downloaded models, compiled objects and simulation outputs local.
+Follow [device-characterization/AGENTS.md](device-characterization/AGENTS.md). The `reproduce` command includes environment setup, DC and AC sweeps, and the offline viewer.
+
+## Environment and standalone netlists
+
+1. Run `bash environment/setup.sh`. To select an engine, set `CONTAINER_ENGINE` to `docker` or `podman` for setup and simulation.
+2. Read `results/environment/example/ngspice.log`. Check for `MOS reference currents OK` and report both currents, the engine, image, PDK revision and ngspice version.
+3. Run `bash environment/run.sh <netlist> [postprocess.py]` for a standalone simulation. Report the requested measurements and output paths.
+
+If a command fails, report the command and its first diagnostic. Keep the original test conditions when reproducing results. Store models in `pdk/` and generated files in `results/` locally.
